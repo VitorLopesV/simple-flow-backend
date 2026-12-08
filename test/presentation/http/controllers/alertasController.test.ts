@@ -15,6 +15,7 @@ const m = vi.hoisted(() => {
     Item: repositorio('itens'),
     TarefasDoSprint: repositorio('tarefasDoSprint'),
     Padrao: repositorio('padrao'),
+    Saida: repositorio('saidas'),
     FecharVencidos: vi.fn(function (...args: unknown[]) {
       return { fechar: args }
     }),
@@ -33,6 +34,7 @@ vi.mock('../../../../src/infrastructure/supabase/repositories/SupabaseOcorrencia
 vi.mock('../../../../src/infrastructure/supabase/repositories/SupabaseItemRotinaRepository', () => ({ SupabaseItemRotinaRepository: m.Item }))
 vi.mock('../../../../src/infrastructure/supabase/repositories/SupabaseTarefasDoSprintRepository', () => ({ SupabaseTarefasDoSprintRepository: m.TarefasDoSprint }))
 vi.mock('../../../../src/infrastructure/supabase/repositories/SupabaseRecompensaPadraoRepository', () => ({ SupabaseRecompensaPadraoRepository: m.Padrao }))
+vi.mock('../../../../src/infrastructure/supabase/repositories/SupabaseSaidaRepository', () => ({ SupabaseSaidaRepository: m.Saida }))
 vi.mock('../../../../src/application/use-cases/sprints/FecharSprintsVencidos', () => ({ FecharSprintsVencidos: m.FecharVencidos }))
 vi.mock('../../../../src/application/use-cases/sprints/ObterSprint', () => ({ ObterSprint: m.ObterSprint }))
 vi.mock('../../../../src/application/use-cases/alertas/ObterAlertasDoSino', () => ({ ObterAlertasDoSino: m.ObterAlertasDoSino }))
@@ -50,7 +52,7 @@ describe('alertasController', () => {
 
     await alertasController.listar(req, res)
 
-    for (const repositorio of [m.Sprint, m.Ocorrencia, m.Item, m.TarefasDoSprint, m.Padrao]) {
+    for (const repositorio of [m.Sprint, m.Ocorrencia, m.Item, m.TarefasDoSprint, m.Padrao, m.Saida]) {
       expect(repositorio).toHaveBeenCalledWith(req.supabase)
     }
     expect(m.FecharVencidos).toHaveBeenCalledWith(
@@ -70,6 +72,7 @@ describe('alertasController', () => {
       m.ObterSprint.mock.results[0]!.value,
       m.TarefasDoSprint.mock.results[0]!.value,
       m.Sprint.mock.results[0]!.value,
+      m.Saida.mock.results[0]!.value,
     )
     expect(m.execute).toHaveBeenCalledWith(USUARIO.id)
     expect(res.json).toHaveBeenCalledWith(alertas)

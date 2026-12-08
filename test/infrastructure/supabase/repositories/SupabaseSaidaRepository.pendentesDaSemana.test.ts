@@ -82,6 +82,21 @@ describe('SupabaseSaidaRepository.listarPendentesVencendoEntre', () => {
     expect(fake.consultasDe('faturas')).toHaveLength(2)
   })
 
+  it('janela de vários meses lê as faturas de todos os meses entre as pontas', async () => {
+    const fake = cenario({
+      faturas: [
+        linhaFatura({ id: 'jan', vencimento: '2026-01-31' }),
+        linhaFatura({ id: 'fev', vencimento: '2026-02-10' }),
+        linhaFatura({ id: 'mar', vencimento: '2026-03-02' }),
+      ],
+    })
+
+    const resultado = await new SupabaseSaidaRepository(fake.client).listarPendentesVencendoEntre(USER_ID, '2026-01-30', '2026-03-04')
+
+    expect(resultado.map((s) => s.id)).toEqual(['sai_fat_jan', 'sai_fat_fev', 'sai_fat_mar'])
+    expect(fake.consultasDe('faturas')).toHaveLength(3)
+  })
+
   it('propaga o erro do banco', async () => {
     const fake = criarSupabaseFake({ saidas: [falha({ message: 'falha' })] })
 
