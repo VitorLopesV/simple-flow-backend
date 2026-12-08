@@ -135,6 +135,9 @@ export function criarFaturaRepositoryFake() {
     listarTransacoesSeguintesDaSerie: vi.fn(),
     removerTransacoes: vi.fn(),
     marcarSerieDeTransacoesEncerrada: vi.fn(),
+    listarTransacoesPorIds: vi.fn(),
+    atualizarTransacoesEmLote: vi.fn(),
+    marcarSeriesDeTransacoesEncerradas: vi.fn(),
   } satisfies FaturaRepository
 }
 

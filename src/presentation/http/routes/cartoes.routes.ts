@@ -6,9 +6,11 @@ import { authMiddleware } from '../middlewares/authMiddleware'
 import { daCompetencia, limiteDeCompetencia } from '../middlewares/limiteDeCompetencia'
 import { validate } from '../middlewares/validate'
 import {
+  atualizarTransacoesEmLoteSchema,
   cartaoIdParamSchema,
   cartaoPayloadSchema,
   faturaFiltroQuerySchema,
+  removerTransacoesEmLoteSchema,
   transacaoCartaoParamsSchema,
   transacaoCartaoPayloadSchema,
 } from '../schemas/cartao.schema'
@@ -33,6 +35,21 @@ cartoesRoutes.post(
   validate(cartaoIdParamSchema, 'params'),
   validate(transacaoCartaoPayloadSchema),
   asyncHandler(cartoesController.criarTransacao),
+)
+// Em lote: registradas antes das rotas com `/:id` (o `lote` não pode ser lido como id).
+cartoesRoutes.patch(
+  '/:cartaoId/transacoes/lote',
+  validate(cartaoIdParamSchema, 'params'),
+  validate(confirmacaoQuerySchema, 'query'),
+  validate(atualizarTransacoesEmLoteSchema),
+  asyncHandler(cartoesController.atualizarTransacoesEmLote),
+)
+cartoesRoutes.post(
+  '/:cartaoId/transacoes/lote/remover',
+  validate(cartaoIdParamSchema, 'params'),
+  validate(confirmacaoQuerySchema, 'query'),
+  validate(removerTransacoesEmLoteSchema),
+  asyncHandler(cartoesController.removerTransacoesEmLote),
 )
 cartoesRoutes.put(
   '/:cartaoId/transacoes/:id',

@@ -8,6 +8,7 @@ import type {
   FaturaDetalhada,
   FaturaFiltro,
   TransacaoCartao,
+  TransacaoCartaoEmLote,
   TransacaoCartaoPayload,
 } from '../../../domain/entities/Fatura'
 import type { ControleDeSerie } from '../../../domain/entities/Recorrencia'
@@ -346,6 +347,47 @@ export class SupabaseFaturaRepository implements FaturaRepository {
       .update({ serie_encerrada: encerrada })
       .eq('user_id', userId)
       .eq('serie_id', serieId)
+    if (error) throw error
+  }
+
+  async listarTransacoesPorIds(userId: ID, ids: ID[]): Promise<TransacaoCartao[]> {
+    const { data, error } = await this.supabase
+      .from('transacoes_cartao')
+      .select('*')
+      .eq('user_id', userId)
+      .in('id', ids)
+    if (error) throw error
+
+    return data.map(paraTransacao)
+  }
+
+  /**
+   * Categoria/tipo não mudam a data nem o valor, então a fatura e o total ficam como
+   * estão — por isso não há `recalcularTotal` aqui.
+   */
+  async atualizarTransacoesEmLote(userId: ID, ids: ID[], campos: TransacaoCartaoEmLote): Promise<TransacaoCartao[]> {
+    const { data, error } = await this.supabase
+      .from('transacoes_cartao')
+      .update({
+        ...(campos.categoriaId !== undefined && { categoria_id: campos.categoriaId }),
+        ...(campos.tipo !== undefined && { tipo: campos.tipo }),
+        ...(campos.recorrente !== undefined && { recorrente: campos.recorrente }),
+        ...(campos.editadoManualmente !== undefined && { editado_manualmente: campos.editadoManualmente }),
+      })
+      .eq('user_id', userId)
+      .in('id', ids)
+      .select('*')
+    if (error) throw error
+
+    return data.map(paraTransacao)
+  }
+
+  async marcarSeriesDeTransacoesEncerradas(userId: ID, serieIds: ID[], encerrada: boolean): Promise<void> {
+    const { error } = await this.supabase
+      .from('transacoes_cartao')
+      .update({ serie_encerrada: encerrada })
+      .eq('user_id', userId)
+      .in('serie_id', serieIds)
     if (error) throw error
   }
 

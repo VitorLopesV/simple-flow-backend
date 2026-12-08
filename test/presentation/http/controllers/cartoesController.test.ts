@@ -22,6 +22,8 @@ const m = vi.hoisted(() => {
     criarTransacao: useCase(),
     atualizarTransacao: useCase(),
     removerTransacao: useCase(),
+    atualizarEmLote: useCase(),
+    removerEmLote: useCase(),
   }
 })
 
@@ -50,6 +52,12 @@ vi.mock('../../../../src/application/use-cases/cartoes/AtualizarTransacaoCartao'
 }))
 vi.mock('../../../../src/application/use-cases/cartoes/RemoverTransacaoCartao', () => ({
   RemoverTransacaoCartao: m.removerTransacao.Classe,
+}))
+vi.mock('../../../../src/application/use-cases/cartoes/AtualizarTransacoesCartaoEmLote', () => ({
+  AtualizarTransacoesCartaoEmLote: m.atualizarEmLote.Classe,
+}))
+vi.mock('../../../../src/application/use-cases/cartoes/RemoverTransacoesCartaoEmLote', () => ({
+  RemoverTransacoesCartaoEmLote: m.removerEmLote.Classe,
 }))
 
 const ID = '123e4567-e89b-12d3-a456-426614174000'
@@ -252,6 +260,35 @@ describe('cartoesController', () => {
       expect(res.status).not.toHaveBeenCalled()
       expect(res.json).toHaveBeenCalledWith(TRANSACAO)
     })
+
+    it('atualizarTransacoesEmLote: edita as transações do cartão do path e responde com elas', async () => {
+      m.atualizarEmLote.execute.mockResolvedValue([TRANSACAO])
+      const body = { ids: [ID], tipo: 'LAZER' }
+      const req = criarRequisicao({ params: { cartaoId: CARTAO_ID }, query: { confirmar: true }, body })
+      const res = criarResposta()
+
+      await cartoesController.atualizarTransacoesEmLote(req, res)
+
+      expect(m.RepositorioFatura).toHaveBeenCalledWith(req.supabase)
+      expect(m.RepositorioCategoria).toHaveBeenCalledWith(req.supabase)
+      expect(m.atualizarEmLote.Classe).toHaveBeenCalledWith(repositorioFaturaCriado(), repositorioCategoriaCriado())
+      expect(m.atualizarEmLote.execute).toHaveBeenCalledWith(USUARIO.id, CARTAO_ID, body, { confirmar: true })
+      expect(res.status).not.toHaveBeenCalled()
+      expect(res.json).toHaveBeenCalledWith([TRANSACAO])
+    })
+
+    it('removerTransacoesEmLote: remove os ids do corpo no cartão do path e responde 204', async () => {
+      m.removerEmLote.execute.mockResolvedValue(undefined)
+      const req = criarRequisicao({ params: { cartaoId: CARTAO_ID }, body: { ids: [ID] } })
+      const res = criarResposta()
+
+      await cartoesController.removerTransacoesEmLote(req, res)
+
+      expect(m.removerEmLote.Classe).toHaveBeenCalledWith(repositorioFaturaCriado())
+      expect(m.removerEmLote.execute).toHaveBeenCalledWith(USUARIO.id, CARTAO_ID, [ID], { confirmar: false })
+      expect(res.status).toHaveBeenCalledWith(204)
+      expect(res.send).toHaveBeenCalledWith()
+    })
   })
 
   it.each([
@@ -264,6 +301,12 @@ describe('cartoesController', () => {
       () => criarRequisicao({ params: { cartaoId: CARTAO_ID, id: ID }, body: TRANSACAO_PAYLOAD }),
     ],
     ['removerTransacao', m.removerTransacao, () => criarRequisicao({ params: { cartaoId: CARTAO_ID, id: ID } })],
+    [
+      'atualizarTransacoesEmLote',
+      m.atualizarEmLote,
+      () => criarRequisicao({ params: { cartaoId: CARTAO_ID }, body: { ids: [ID], tipo: 'LAZER' } }),
+    ],
+    ['removerTransacoesEmLote', m.removerEmLote, () => criarRequisicao({ params: { cartaoId: CARTAO_ID }, body: { ids: [ID] } })],
   ] as const)('%s: propaga o erro do use-case sem responder', async (acao, useCase, requisicao) => {
     const erro = new NotFoundError('Cartão')
     useCase.execute.mockRejectedValue(erro)

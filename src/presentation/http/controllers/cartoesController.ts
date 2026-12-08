@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 
 import { AtualizarCartao } from '../../../application/use-cases/cartoes/AtualizarCartao'
+import { AtualizarTransacoesCartaoEmLote } from '../../../application/use-cases/cartoes/AtualizarTransacoesCartaoEmLote'
 import { AtualizarTransacaoCartao } from '../../../application/use-cases/cartoes/AtualizarTransacaoCartao'
 import { CriarCartao } from '../../../application/use-cases/cartoes/CriarCartao'
 import { CriarTransacaoCartao } from '../../../application/use-cases/cartoes/CriarTransacaoCartao'
@@ -9,6 +10,7 @@ import { ListarFaturasDoCartao } from '../../../application/use-cases/cartoes/Li
 import { PagarFatura } from '../../../application/use-cases/cartoes/PagarFatura'
 import { RemoverCartao } from '../../../application/use-cases/cartoes/RemoverCartao'
 import { RemoverTransacaoCartao } from '../../../application/use-cases/cartoes/RemoverTransacaoCartao'
+import { RemoverTransacoesCartaoEmLote } from '../../../application/use-cases/cartoes/RemoverTransacoesCartaoEmLote'
 import { SupabaseCartaoRepository } from '../../../infrastructure/supabase/repositories/SupabaseCartaoRepository'
 import { SupabaseCategoriaRepository } from '../../../infrastructure/supabase/repositories/SupabaseCategoriaRepository'
 import { SupabaseFaturaRepository } from '../../../infrastructure/supabase/repositories/SupabaseFaturaRepository'
@@ -81,6 +83,23 @@ export const cartoesController = {
 
   async removerTransacao(req: Request, res: Response) {
     await new RemoverTransacaoCartao(faturaRepositorio(req)).execute(req.usuario!.id, req.params.id, confirmacao(req))
+    res.status(204).send()
+  },
+
+  async atualizarTransacoesEmLote(req: Request, res: Response) {
+    const atualizar = new AtualizarTransacoesCartaoEmLote(faturaRepositorio(req), categoriaRepositorio(req))
+    const transacoes = await atualizar.execute(req.usuario!.id, req.params.cartaoId, req.body, confirmacao(req))
+    res.json(transacoes)
+  },
+
+  async removerTransacoesEmLote(req: Request, res: Response) {
+    const { ids } = req.body as { ids: string[] }
+    await new RemoverTransacoesCartaoEmLote(faturaRepositorio(req)).execute(
+      req.usuario!.id,
+      req.params.cartaoId,
+      ids,
+      confirmacao(req),
+    )
     res.status(204).send()
   },
 }

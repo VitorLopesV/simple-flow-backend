@@ -31,6 +31,17 @@ export type TransacaoCartaoPayload = Omit<
   'id' | 'cartaoId' | 'faturaId' | 'criadoEm' | 'atualizadoEm' | keyof ControleDeSerie
 >
 
+/**
+ * Campos que a edição em lote pode gravar em várias transações de uma vez. `recorrente` e
+ * `editadoManualmente` são derivados pela use-case, não vêm do cliente.
+ */
+export interface TransacaoCartaoEmLote {
+  categoriaId?: ID
+  tipo?: SaidaTipo
+  recorrente?: boolean
+  editadoManualmente?: boolean
+}
+
 export interface Fatura {
   id: ID
   cartaoId: ID

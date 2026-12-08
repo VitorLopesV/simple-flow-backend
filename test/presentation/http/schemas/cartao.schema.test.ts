@@ -2,9 +2,12 @@ import type { SafeParseReturnType } from 'zod'
 import { describe, expect, it } from 'vitest'
 
 import {
+  MAX_TRANSACOES_EM_LOTE,
+  atualizarTransacoesEmLoteSchema,
   cartaoIdParamSchema,
   cartaoPayloadSchema,
   faturaFiltroQuerySchema,
+  removerTransacoesEmLoteSchema,
   transacaoCartaoParamsSchema,
   transacaoCartaoPayloadSchema,
 } from '../../../../src/presentation/http/schemas/cartao.schema'
@@ -183,5 +186,58 @@ describe('transacaoCartaoParamsSchema', () => {
     expect(primeiraMensagem(transacaoCartaoParamsSchema.safeParse({ cartaoId: UUID, id: 'abc' }))).toBe(
       'Identificador inválido.',
     )
+  })
+})
+
+const UUID_2 = '223e4567-e89b-12d3-a456-426614174000'
+
+describe('removerTransacoesEmLoteSchema', () => {
+  it('aceita de 1 a 200 uuids', () => {
+    expect(removerTransacoesEmLoteSchema.safeParse({ ids: [UUID] }).success).toBe(true)
+    const ids = Array.from({ length: MAX_TRANSACOES_EM_LOTE }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    expect(removerTransacoesEmLoteSchema.safeParse({ ids }).success).toBe(true)
+  })
+
+  it('rejeita lista vazia, ausente ou com mais de 200 itens', () => {
+    expect(primeiraMensagem(removerTransacoesEmLoteSchema.safeParse({ ids: [] }))).toBe('Informe ao menos uma transação.')
+    expect(removerTransacoesEmLoteSchema.safeParse({}).success).toBe(false)
+    const ids = Array.from({ length: MAX_TRANSACOES_EM_LOTE + 1 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    expect(primeiraMensagem(removerTransacoesEmLoteSchema.safeParse({ ids }))).toBe(
+      'Informe no máximo 200 transações por vez.',
+    )
+  })
+
+  it('rejeita id que não é uuid e ids repetidos', () => {
+    expect(primeiraMensagem(removerTransacoesEmLoteSchema.safeParse({ ids: ['abc'] }))).toBe('Identificador inválido.')
+    expect(primeiraMensagem(removerTransacoesEmLoteSchema.safeParse({ ids: [UUID, UUID] }))).toBe(
+      'Não repita transações na lista.',
+    )
+  })
+})
+
+describe('atualizarTransacoesEmLoteSchema', () => {
+  it('aceita categoria, tipo ou os dois', () => {
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID], categoriaId: UUID_2 }).success).toBe(true)
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID], tipo: 'LAZER' }).success).toBe(true)
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID, UUID_2], categoriaId: UUID, tipo: 'OUTROS' }).success).toBe(true)
+  })
+
+  it('exige ao menos categoriaId ou tipo', () => {
+    expect(primeiraMensagem(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID] }))).toBe(
+      'Informe a categoria e/ou o tipo a alterar.',
+    )
+  })
+
+  it('rejeita categoria que não é uuid, tipo fora do enum e ids inválidos', () => {
+    expect(primeiraMensagem(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID], categoriaId: 'x' }))).toBe('Categoria inválida.')
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID], tipo: 'VIAGEM' }).success).toBe(false)
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [], tipo: 'LAZER' }).success).toBe(false)
+    expect(atualizarTransacoesEmLoteSchema.safeParse({ ids: [UUID, UUID], tipo: 'LAZER' }).success).toBe(false)
+  })
+
+  it('descarta campos que não são editáveis em lote', () => {
+    const resultado = atualizarTransacoesEmLoteSchema.parse({ ids: [UUID], tipo: 'LAZER', valor: 10, recorrente: true })
+
+    expect(resultado).toEqual({ ids: [UUID], tipo: 'LAZER' })
   })
 })

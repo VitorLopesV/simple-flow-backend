@@ -47,6 +47,8 @@ const m = vi.hoisted(() => {
       'criarTransacao',
       'atualizarTransacao',
       'removerTransacao',
+      'atualizarTransacoesEmLote',
+      'removerTransacoesEmLote',
     ]),
     dashboard: controller('dashboard', ['resumo']),
     home: controller('home', ['resumo']),
@@ -126,6 +128,8 @@ const ROTINA = {
   repeticao: { modo: 'DIAS_DA_SEMANA', dias: [1, 3] },
   vezes: [{ hora: '08:00' }, { hora: null }],
 }
+const LOTE_EDICAO = { ids: [UUID_2], tipo: 'LAZER' }
+const LOTE_REMOCAO = { ids: [UUID_2] }
 const TRANSACAO = {
   descricao: 'Mercado',
   valor: 200,
@@ -223,6 +227,10 @@ const ROTAS_PROTEGIDAS: Rota[] = [
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, acao: 'cartoes.atualizarTransacao', body: TRANSACAO },
   { metodo: 'DELETE', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, acao: 'cartoes.removerTransacao' },
   { metodo: 'DELETE', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}?confirmar=true`, acao: 'cartoes.removerTransacao' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, acao: 'cartoes.atualizarTransacoesEmLote', body: LOTE_EDICAO },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote?confirmar=true`, acao: 'cartoes.atualizarTransacoesEmLote', body: LOTE_EDICAO },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover`, acao: 'cartoes.removerTransacoesEmLote', body: LOTE_REMOCAO },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover?confirmar=true`, acao: 'cartoes.removerTransacoesEmLote', body: LOTE_REMOCAO },
   { metodo: 'GET', caminho: '/api/cartoes', acao: 'cartoes.listar' },
   { metodo: 'POST', caminho: '/api/cartoes', acao: 'cartoes.criar', body: CARTAO },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}`, acao: 'cartoes.atualizar', body: CARTAO },
@@ -324,6 +332,14 @@ const ENTRADAS_INVALIDAS: (Omit<Rota, 'acao'> & { mensagem?: string })[] = [
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/abc`, body: TRANSACAO, mensagem: 'Identificador inválido.' },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, body: { ...TRANSACAO, descricao: '' }, mensagem: 'Informe a descrição.' },
   { metodo: 'DELETE', caminho: `/api/cartoes/abc/transacoes/${UUID_2}`, mensagem: 'Cartão inválido.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/abc/transacoes/lote`, body: LOTE_EDICAO, mensagem: 'Cartão inválido.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [UUID_2] }, mensagem: 'Informe a categoria e/ou o tipo a alterar.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [], tipo: 'LAZER' }, mensagem: 'Informe ao menos uma transação.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [UUID_2, UUID_2], tipo: 'LAZER' }, mensagem: 'Não repita transações na lista.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote?confirmar=sim`, body: LOTE_EDICAO, mensagem: 'Confirmação inválida, use true ou false.' },
+  { metodo: 'POST', caminho: `/api/cartoes/abc/transacoes/lote/remover`, body: LOTE_REMOCAO, mensagem: 'Cartão inválido.' },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover`, body: { ids: ['abc'] }, mensagem: 'Identificador inválido.' },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover?confirmar=sim`, body: LOTE_REMOCAO, mensagem: 'Confirmação inválida, use true ou false.' },
   { metodo: 'POST', caminho: '/api/cartoes', body: { ...CARTAO, ultimosDigitos: '12' }, mensagem: 'Informe os 4 últimos dígitos.' },
   { metodo: 'PUT', caminho: '/api/cartoes/abc', body: CARTAO, mensagem: 'Identificador inválido.' },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}`, body: { ...CARTAO, limite: -1 }, mensagem: 'O limite não pode ser negativo.' },
