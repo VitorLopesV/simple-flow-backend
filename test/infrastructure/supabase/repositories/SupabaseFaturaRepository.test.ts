@@ -659,6 +659,89 @@ describe('SupabaseFaturaRepository', () => {
     })
   })
 
+  describe('listarTransacoesPorIds', () => {
+    it('busca só as transações do usuário com esses ids', async () => {
+      const fake = criarSupabaseFake({ transacoes_cartao: [ok([linhaTransacao({ id: 'a' }), linhaTransacao({ id: 'b' })])] })
+
+      const transacoes = await new SupabaseFaturaRepository(fake.client).listarTransacoesPorIds(USER_ID, ['a', 'b'])
+
+      expect(transacoes.map((t) => t.id)).toEqual(['a', 'b'])
+      expect(fake.consultas[0]!.chamadas).toEqual([
+        ['select', '*'],
+        ['eq', 'user_id', USER_ID],
+        ['in', 'id', ['a', 'b']],
+      ])
+    })
+
+    it('propaga o erro do banco', async () => {
+      const { client } = criarSupabaseFake({ transacoes_cartao: [falha(ERRO)] })
+
+      await expect(new SupabaseFaturaRepository(client).listarTransacoesPorIds(USER_ID, ['a'])).rejects.toBe(ERRO)
+    })
+  })
+
+  describe('atualizarTransacoesEmLote', () => {
+    it('atualiza todas numa só escrita, filtrando por usuário e ids, e devolve as linhas mapeadas', async () => {
+      const fake = criarSupabaseFake({
+        transacoes_cartao: [ok([linhaTransacao({ id: 'a', tipo: 'LAZER' }), linhaTransacao({ id: 'b', tipo: 'LAZER' })])],
+      })
+
+      const transacoes = await new SupabaseFaturaRepository(fake.client).atualizarTransacoesEmLote(USER_ID, ['a', 'b'], {
+        categoriaId: 'cat-fixa',
+        tipo: 'LAZER',
+        recorrente: false,
+        editadoManualmente: true,
+      })
+
+      expect(transacoes.map((t) => t.id)).toEqual(['a', 'b'])
+      expect(fake.consultas).toHaveLength(1)
+      expect(fake.consultas[0]!.chamadas).toEqual([
+        ['update', { categoria_id: 'cat-fixa', tipo: 'LAZER', recorrente: false, editado_manualmente: true }],
+        ['eq', 'user_id', USER_ID],
+        ['in', 'id', ['a', 'b']],
+        ['select', '*'],
+      ])
+    })
+
+    it('só grava os campos informados', async () => {
+      const fake = criarSupabaseFake({ transacoes_cartao: [ok([])] })
+
+      await new SupabaseFaturaRepository(fake.client).atualizarTransacoesEmLote(USER_ID, ['a'], { tipo: 'OUTROS' })
+
+      expect(argumentos(fake.consultas[0]!, 'update')).toEqual([{ tipo: 'OUTROS' }])
+    })
+
+    it('propaga o erro do banco', async () => {
+      const { client } = criarSupabaseFake({ transacoes_cartao: [falha(ERRO)] })
+
+      await expect(
+        new SupabaseFaturaRepository(client).atualizarTransacoesEmLote(USER_ID, ['a'], { tipo: 'OUTROS' }),
+      ).rejects.toBe(ERRO)
+    })
+  })
+
+  describe('marcarSeriesDeTransacoesEncerradas', () => {
+    it('marca as transações de todas as séries do usuário numa só escrita', async () => {
+      const fake = criarSupabaseFake({ transacoes_cartao: [ok(null)] })
+
+      await new SupabaseFaturaRepository(fake.client).marcarSeriesDeTransacoesEncerradas(USER_ID, ['s1', 's2'], true)
+
+      expect(fake.consultas[0]!.chamadas).toEqual([
+        ['update', { serie_encerrada: true }],
+        ['eq', 'user_id', USER_ID],
+        ['in', 'serie_id', ['s1', 's2']],
+      ])
+    })
+
+    it('propaga o erro do banco', async () => {
+      const { client } = criarSupabaseFake({ transacoes_cartao: [falha(ERRO)] })
+
+      await expect(
+        new SupabaseFaturaRepository(client).marcarSeriesDeTransacoesEncerradas(USER_ID, ['s1'], false),
+      ).rejects.toBe(ERRO)
+    })
+  })
+
   describe('removerTransacoes', () => {
     it('remove as transações do usuário e recalcula uma vez cada fatura afetada', async () => {
       const fake = criarSupabaseFake({

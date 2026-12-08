@@ -92,6 +92,8 @@ expor ao frontend.
 | POST   | `/cartoes/:cartaoId/transacoes`     | Lança um débito no cartão (mesmo formato de uma saída)      |
 | PUT    | `/cartoes/:cartaoId/transacoes/:id` | Atualiza o débito (pode movê-lo para a fatura de outro mês) |
 | DELETE | `/cartoes/:cartaoId/transacoes/:id` | Remove o débito                                            |
+| PATCH  | `/cartoes/:cartaoId/transacoes/lote` | Edita em lote a categoria e/ou o tipo de vários débitos. Body `{ ids, categoriaId?, tipo? }`; query `confirmar?`; responde `200` com as transações atualizadas |
+| POST   | `/cartoes/:cartaoId/transacoes/lote/remover` | Remove vários débitos. Body `{ ids }`; query `confirmar?`; responde `204` |
 | PATCH  | `/faturas/:id/pagar`   | Marca fatura como paga                                                   |
 | GET    | `/dashboard/resumo`    | Consolidado do período + série de 6 meses (query: `competencia`)         |
 | GET    | `/navegacao/limites`   | `{ primeiroMes, ultimoMes }` (`YYYY-MM`) que o usuário pode consultar      |
@@ -155,6 +157,17 @@ outros); o que liga os meses é o `serieId` devolvido em entradas, saídas e tra
   `PAGO`), a API responde **409** com `{ message, mesesAfetados: ['YYYY-MM', ...] }` e não remove
   nada; repita com `?confirmar=true` para remover. Religar (`recorrente: true`) volta a gerar o mês
   seguinte. Vale para `/entradas/:id`, `/saidas/:id` e `/cartoes/:cartaoId/transacoes/:id`.
+
+- **Em lote** (`PATCH /cartoes/:cartaoId/transacoes/lote` e `POST .../lote/remover`): `ids` são
+  uuids sem repetição, de 1 a 200; a edição exige `categoriaId` e/ou `tipo` (só esses dois campos
+  mudam em lote). Todas as transações precisam ser do usuário e do cartão da rota — se alguma não
+  for, nada é alterado e a resposta é **404**. Toda a validação (categoria de `SAIDA`, séries,
+  meses alterados) acontece antes da primeira escrita, e as escritas são em lote (`.in('id', ids)`).
+  Valem as regras de série das rotas individuais: trocar para categoria não fixa desliga a
+  recorrência (remove os meses seguintes), remover encerra as séries, e o **409** com
+  `mesesAfetados` lista os meses alterados de qualquer série até vir `?confirmar=true`. As
+  transações que mudaram ficam como `editadoManualmente`. Se duas transações do lote são da mesma
+  série, a mais antiga leva as seguintes, e as seguintes que estavam no lote somem da resposta.
 
 Os formatos de request/response estão tipados em `frontend/src/types` e espelhados nas
 entidades de `src/domain/entities`.
