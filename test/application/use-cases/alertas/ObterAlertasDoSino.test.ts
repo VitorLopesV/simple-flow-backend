@@ -45,8 +45,9 @@ describe('ObterAlertasDoSino', () => {
   const obterSprint = { execute: vi.fn() }
   const tarefasDoSprint = { listar: vi.fn(), devolverNaoConcluidas: vi.fn() }
   const sprints = { listarFechados: vi.fn() }
+  const saidas = { listarPendentesVencendoEntre: vi.fn() }
 
-  const usar = (agora: Date) => new ObterAlertasDoSino(obterSprint, tarefasDoSprint, sprints).execute('u1', agora)
+  const usar = (agora: Date) => new ObterAlertasDoSino(obterSprint, tarefasDoSprint, sprints, saidas).execute('u1', agora)
   const ids = async (agora: Date) => (await usar(agora)).alertas.map((a) => a.id)
 
   beforeEach(() => {
@@ -54,6 +55,7 @@ describe('ObterAlertasDoSino', () => {
     obterSprint.execute.mockResolvedValue(dadosDoSprint())
     tarefasDoSprint.listar.mockResolvedValue([])
     sprints.listarFechados.mockResolvedValue({ sprints: [], total: 0 })
+    saidas.listarPendentesVencendoEntre.mockResolvedValue([])
   })
 
   it('sem nada a avisar devolve a lista vazia com o "hoje" de São Paulo', async () => {
@@ -69,6 +71,115 @@ describe('ObterAlertasDoSino', () => {
     expect(obterSprint.execute).toHaveBeenCalledWith('u1', 'ATUAL', agora)
     expect(tarefasDoSprint.listar).toHaveBeenCalledWith('u1', 's1', '2026-11-16', '2026-11-20')
     expect(sprints.listarFechados).toHaveBeenCalledWith('u1', 1, 1)
+    expect(saidas.listarPendentesVencendoEntre).toHaveBeenCalledWith('u1', '2026-09-18', '2026-11-20')
+  })
+
+  describe('contas a vencer e vencidas', () => {
+    // Terça 17/11/2026, 12:00 em SP.
+    const agora = new Date('2026-11-17T15:00:00Z')
+    const conta = (sobrescritas: Record<string, unknown> = {}) => ({
+      id: 's1',
+      descricao: 'Aluguel',
+      valor: 1234.5,
+      status: 'PENDENTE',
+      vencimento: '2026-11-18',
+      automatica: false,
+      ...sobrescritas,
+    })
+
+    it('busca de 60 dias atrás até hoje + 3 (dia de São Paulo, não o UTC)', async () => {
+      await usar(new Date('2026-11-18T02:30:00Z')) // ainda 17/11 em SP
+
+      expect(saidas.listarPendentesVencendoEntre).toHaveBeenCalledWith('u1', '2026-09-18', '2026-11-20')
+    })
+
+    it('vence hoje, amanhã e em até 3 dias vira "Conta a vencer", com id estável por vencimento', async () => {
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([
+        conta({ id: 'a', descricao: 'Luz', vencimento: '2026-11-17' }),
+        conta({ id: 'b', vencimento: '2026-11-18' }),
+        conta({ id: 'c', descricao: 'Internet', valor: 100, vencimento: '2026-11-20' }),
+      ])
+
+      const { alertas } = await usar(agora)
+
+      expect(alertas).toEqual([
+        {
+          id: 'conta-a-vencer:c:2026-11-20',
+          tipo: 'CONTA_A_VENCER',
+          titulo: 'Conta a vencer',
+          descricao: '"Internet" (R$ 100,00) vence em 20/11.',
+          data: '2026-11-20',
+        },
+        {
+          id: 'conta-a-vencer:b:2026-11-18',
+          tipo: 'CONTA_A_VENCER',
+          titulo: 'Conta a vencer',
+          descricao: '"Aluguel" (R$ 1.234,50) vence amanhã.',
+          data: '2026-11-18',
+        },
+        {
+          id: 'conta-a-vencer:a:2026-11-17',
+          tipo: 'CONTA_A_VENCER',
+          titulo: 'Conta a vencer',
+          descricao: '"Luz" (R$ 1.234,50) vence hoje.',
+          data: '2026-11-17',
+        },
+      ])
+    })
+
+    it('pendente com vencimento anterior a hoje vira "Conta vencida"', async () => {
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([conta({ id: 'v', descricao: 'Água', valor: 80, vencimento: '2026-11-05' })])
+
+      expect((await usar(agora)).alertas).toEqual([
+        {
+          id: 'conta-vencida:v',
+          tipo: 'CONTA_VENCIDA',
+          titulo: 'Conta vencida',
+          descricao: '"Água" (R$ 80,00) venceu em 05/11.',
+          data: '2026-11-05',
+        },
+      ])
+    })
+
+    it('o id da conta vencida não muda com o passar dos dias (não volta como não lida)', async () => {
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([conta({ id: 'v', vencimento: '2026-11-15' })])
+
+      const antes = await ids(new Date('2026-11-17T15:00:00Z'))
+      const depois = await ids(new Date('2026-11-19T15:00:00Z'))
+
+      expect(antes).toEqual(['conta-vencida:v'])
+      expect(depois).toEqual(antes)
+    })
+
+    it('a fatura de cartão em aberto (saída derivada) também alerta', async () => {
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([
+        conta({ id: 'sai_fat_f1', descricao: 'Fatura Nubank', valor: 500, vencimento: '2026-11-19', automatica: true }),
+      ])
+
+      expect(await ids(agora)).toEqual(['conta-a-vencer:sai_fat_f1:2026-11-19'])
+    })
+
+    it('alerta de conta vale no fim de semana, com o sprint fechado', async () => {
+      obterSprint.execute.mockResolvedValue(dadosDoSprint({ sprint: sprintFechado() }))
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([conta({ vencimento: '2026-11-22' })])
+
+      expect(await ids(new Date('2026-11-21T15:00:00Z'))).toEqual(['conta-a-vencer:s1:2026-11-22'])
+    })
+
+    it('na mesma data a conta vencida vem antes da a vencer e as duas antes da tarefa atrasada', async () => {
+      tarefasDoSprint.listar.mockResolvedValue([tarefa({ dia: '2026-11-16' })])
+      saidas.listarPendentesVencendoEntre.mockResolvedValue([
+        conta({ id: 'x', vencimento: '2026-11-16' }),
+      ])
+
+      expect(await ids(agora)).toEqual(['conta-vencida:x', 'tarefa-atrasada:t1:2026-11-16'])
+    })
+
+    it('propaga o erro da consulta de saídas', async () => {
+      saidas.listarPendentesVencendoEntre.mockRejectedValue(new Error('falha'))
+
+      await expect(usar(agora)).rejects.toThrow('falha')
+    })
   })
 
   describe('tarefa atrasada', () => {

@@ -1,12 +1,19 @@
+import type { SaidaRepository } from '../../../domain/repositories/SaidaRepository'
 import type { SprintRepository } from '../../../domain/repositories/SprintRepository'
 import type { TarefasDoSprintRepository } from '../../../domain/repositories/TarefasDoSprintRepository'
 import { tarefaAtrasada } from '../../../domain/services/atraso'
 import { ehDiaUtil, tarefasPontuaveis } from '../../../domain/services/placarDoSprint'
 import type { ID } from '../../../shared/types/common'
 import { addDias, dataAtual, dataHoraAtual, segundaDaSemana } from '../../../shared/utils/periodo'
+import { estaVencida } from '../../../shared/utils/situacao'
 import type { ObterSprint } from '../sprints/ObterSprint'
 
-export type TipoDeAlerta = 'TAREFA_ATRASADA' | 'ROTINA_INCOMPLETA' | 'RESULTADO_SPRINT'
+export type TipoDeAlerta =
+  | 'TAREFA_ATRASADA'
+  | 'ROTINA_INCOMPLETA'
+  | 'RESULTADO_SPRINT'
+  | 'CONTA_A_VENCER'
+  | 'CONTA_VENCIDA'
 
 /** Formato do `AppNotification` do frontend (id, título, descrição, data) mais o `tipo`, que o front pode usar para ícone/cor. */
 export interface AlertaDoSino {
@@ -29,7 +36,31 @@ export interface AlertasDoSino {
 /** A partir desta hora (SP) a rotina do dia ainda incompleta vira alerta. */
 export const HORA_DO_ALERTA_DE_ROTINA = '20:00'
 
-const ORDEM_DO_TIPO: Record<TipoDeAlerta, number> = { RESULTADO_SPRINT: 0, ROTINA_INCOMPLETA: 1, TAREFA_ATRASADA: 2 }
+/** "A vencer": saída pendente que vence de hoje até hoje + 3 dias. */
+export const DIAS_DO_ALERTA_DE_CONTA_A_VENCER = 3
+/** Conta vencida só gera alerta enquanto o vencimento for dos últimos 60 dias (limita a leitura e o ruído do sino). */
+export const DIAS_DO_ALERTA_DE_CONTA_VENCIDA = 60
+
+const ORDEM_DO_TIPO: Record<TipoDeAlerta, number> = {
+  RESULTADO_SPRINT: 0,
+  ROTINA_INCOMPLETA: 1,
+  CONTA_VENCIDA: 2,
+  CONTA_A_VENCER: 3,
+  TAREFA_ATRASADA: 4,
+}
+
+const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+function paraReais(valor: number): string {
+  // O Intl usa espaço sem quebra entre "R$" e o número.
+  return moeda.format(valor).replace(/ /g, ' ')
+}
+
+function quandoVence(vencimento: string, hoje: string): string {
+  if (vencimento === hoje) return 'vence hoje'
+  if (vencimento === addDias(hoje, 1)) return 'vence amanhã'
+  return `vence em ${paraDdMm(vencimento)}`
+}
 
 function paraDdMm(dataIso: string): string {
   return `${dataIso.slice(8, 10)}/${dataIso.slice(5, 7)}`
@@ -38,13 +69,15 @@ function paraDdMm(dataIso: string): string {
 /**
  * Alertas do módulo Organização para o sino, calculados sob demanda (nada é gravado). Reutiliza o sprint (e a reserva
  * de fechamento do `ObterSprint`), o atraso (`tarefaAtrasada`) e a foto do fechamento: nenhuma regra é duplicada.
- * Um alerta some sozinho quando a condição deixa de valer (tarefa concluída/replanejada, rotina cumprida, virada do dia).
+ * Contas: reutiliza as saídas pendentes por vencimento (com as faturas de cartão em aberto, que vêm como saída derivada) e
+ * `estaVencida`; vale em qualquer dia, inclusive no fim de semana. Um alerta some sozinho quando a condição deixa de valer (tarefa concluída/replanejada, rotina cumprida, virada do dia).
  */
 export class ObterAlertasDoSino {
   constructor(
     private readonly obterSprint: Pick<ObterSprint, 'execute'>,
     private readonly tarefasDoSprintRepository: TarefasDoSprintRepository,
     private readonly sprintRepository: Pick<SprintRepository, 'listarFechados'>,
+    private readonly saidaRepository: Pick<SaidaRepository, 'listarPendentesVencendoEntre'>,
   ) {}
 
   async execute(userId: ID, agora: Date = new Date()): Promise<AlertasDoSino> {
@@ -78,6 +111,25 @@ export class ObterAlertasDoSino {
           data: hoje,
         })
       }
+    }
+
+    const contas = await this.saidaRepository.listarPendentesVencendoEntre(
+      userId,
+      addDias(hoje, -DIAS_DO_ALERTA_DE_CONTA_VENCIDA),
+      addDias(hoje, DIAS_DO_ALERTA_DE_CONTA_A_VENCER),
+    )
+    for (const conta of contas) {
+      const vencimento = conta.vencimento!
+      const vencida = estaVencida(conta, hoje)
+      alertas.push({
+        id: vencida ? `conta-vencida:${conta.id}` : `conta-a-vencer:${conta.id}:${vencimento}`,
+        tipo: vencida ? 'CONTA_VENCIDA' : 'CONTA_A_VENCER',
+        titulo: vencida ? 'Conta vencida' : 'Conta a vencer',
+        descricao: vencida
+          ? `"${conta.descricao}" (${paraReais(conta.valor)}) venceu em ${paraDdMm(vencimento)}.`
+          : `"${conta.descricao}" (${paraReais(conta.valor)}) ${quandoVence(vencimento, hoje)}.`,
+        data: vencimento,
+      })
     }
 
     // O resultado fica no sino da semana que fechou (sábado/domingo) e da seguinte; depois disso é só histórico.

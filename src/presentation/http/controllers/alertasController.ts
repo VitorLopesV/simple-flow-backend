@@ -5,6 +5,7 @@ import { FecharSprintsVencidos } from '../../../application/use-cases/sprints/Fe
 import { ObterSprint } from '../../../application/use-cases/sprints/ObterSprint'
 import { SupabaseItemRotinaRepository } from '../../../infrastructure/supabase/repositories/SupabaseItemRotinaRepository'
 import { SupabaseOcorrenciaRotinaRepository } from '../../../infrastructure/supabase/repositories/SupabaseOcorrenciaRotinaRepository'
+import { SupabaseSaidaRepository } from '../../../infrastructure/supabase/repositories/SupabaseSaidaRepository'
 import { SupabaseRecompensaPadraoRepository } from '../../../infrastructure/supabase/repositories/SupabaseRecompensaPadraoRepository'
 import { SupabaseSprintRepository } from '../../../infrastructure/supabase/repositories/SupabaseSprintRepository'
 import { SupabaseTarefasDoSprintRepository } from '../../../infrastructure/supabase/repositories/SupabaseTarefasDoSprintRepository'
@@ -26,6 +27,8 @@ export const alertasController = {
       padraoRepository,
     )
 
-    res.json(await new ObterAlertasDoSino(obterSprint, tarefasDoSprintRepository, sprintRepository).execute(req.usuario!.id))
+    const saidaRepository = new SupabaseSaidaRepository(supabase)
+
+    res.json(await new ObterAlertasDoSino(obterSprint, tarefasDoSprintRepository, sprintRepository, saidaRepository).execute(req.usuario!.id))
   },
 }

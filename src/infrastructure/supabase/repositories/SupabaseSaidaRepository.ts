@@ -8,7 +8,7 @@ import type { SaidaFiltro, SaidaRepository } from '../../../domain/repositories/
 import type { ID, Paginated, Periodo } from '../../../shared/types/common'
 import { agruparPorTipo } from '../../../shared/utils/agrupamento'
 import { faixaDaPagina, montarPaginado } from '../../../shared/utils/paginacao'
-import { dataAtual, limitesDoMes, mesAnterior, paraPeriodo } from '../../../shared/utils/periodo'
+import { addMeses, dataAtual, limitesDoMes, mesAnterior, paraCompetencia, paraPeriodo } from '../../../shared/utils/periodo'
 import { inicioDoMesSeguinte } from '../../../shared/utils/recorrencia'
 import { correspondeASituacao } from '../../../shared/utils/situacao'
 import type { Database } from '../database.types'
@@ -120,8 +120,10 @@ export class SupabaseSaidaRepository implements SaidaRepository {
   }
 
   async listarPendentesVencendoEntre(userId: ID, inicio: string, fim: string): Promise<Saida[]> {
-    // A janela pode cruzar a virada do mês: as faturas são lidas por mês de vencimento e recortadas depois.
-    const meses = [...new Set([inicio.slice(0, 7), fim.slice(0, 7)])].map(paraPeriodo)
+    // A janela pode cruzar vários meses (o sino olha semanas para trás): as faturas são lidas por mês de
+    // vencimento, todos os meses entre as pontas, e recortadas depois.
+    const meses: Periodo[] = []
+    for (let mes = paraPeriodo(inicio.slice(0, 7)); paraCompetencia(mes) <= fim.slice(0, 7); mes = addMeses(mes, 1)) meses.push(mes)
 
     const [saidas, ...faturasPorMes] = await Promise.all([
       this.supabase
