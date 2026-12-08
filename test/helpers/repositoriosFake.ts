@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 
 import type { Categoria } from '../../src/domain/entities/Categoria'
+import type { AreaRepository } from '../../src/domain/repositories/AreaRepository'
 import type { AuthService } from '../../src/domain/repositories/AuthService'
 import type { CartaoRepository } from '../../src/domain/repositories/CartaoRepository'
 import type { CategoriaRepository } from '../../src/domain/repositories/CategoriaRepository'
@@ -9,7 +10,13 @@ import type { EntradaRepository } from '../../src/domain/repositories/EntradaRep
 import type { FaturaRepository } from '../../src/domain/repositories/FaturaRepository'
 import type { NavegacaoRepository } from '../../src/domain/repositories/NavegacaoRepository'
 import type { PerfilRepository } from '../../src/domain/repositories/PerfilRepository'
+import type { OcorrenciaRotinaRepository } from '../../src/domain/repositories/OcorrenciaRotinaRepository'
+import type { RecompensaPadraoRepository } from '../../src/domain/repositories/RecompensaPadraoRepository'
+import type { SprintRepository } from '../../src/domain/repositories/SprintRepository'
 import type { SaidaRepository } from '../../src/domain/repositories/SaidaRepository'
+import type { ItemRotinaRepository } from '../../src/domain/repositories/ItemRotinaRepository'
+import type { SuperTaskRepository } from '../../src/domain/repositories/SuperTaskRepository'
+import type { TarefaRepository } from '../../src/domain/repositories/TarefaRepository'
 
 /**
  * Implementações falsas das interfaces do domínio, com cada método espionado — os
@@ -36,6 +43,7 @@ export function criarSaidaRepositoryFake() {
     listar: vi.fn(),
     resumo: vi.fn(),
     listarDoPeriodo: vi.fn(),
+    listarPendentesVencendoEntre: vi.fn(),
     buscarPorId: vi.fn(),
     criar: vi.fn(),
     atualizar: vi.fn(),
@@ -44,6 +52,64 @@ export function criarSaidaRepositoryFake() {
     removerVarios: vi.fn(),
     marcarSerieEncerrada: vi.fn(),
   } satisfies SaidaRepository
+}
+
+export function criarAreaRepositoryFake() {
+  return {
+    listar: vi.fn(),
+    buscarPorId: vi.fn(),
+    buscarPorNome: vi.fn(),
+    criar: vi.fn(),
+    atualizar: vi.fn(),
+    remover: vi.fn(),
+    contarTarefas: vi.fn(),
+    contarTarefasNoSprintAberto: vi.fn(),
+    moverTarefas: vi.fn(),
+    removerTarefas: vi.fn(),
+  } satisfies AreaRepository
+}
+
+export function criarItemRotinaRepositoryFake() {
+  return {
+    listar: vi.fn(),
+    buscarPorId: vi.fn(),
+    criar: vi.fn(),
+    atualizar: vi.fn(),
+    remover: vi.fn(),
+  } satisfies ItemRotinaRepository
+}
+
+export function criarTarefaRepositoryFake() {
+  return {
+    listar: vi.fn(),
+    listarDoDia: vi.fn(),
+    buscarPorId: vi.fn(),
+    criar: vi.fn(),
+    atualizar: vi.fn(),
+    definirSprint: vi.fn(),
+    concluir: vi.fn(),
+    mover: vi.fn(),
+    definirArquivamento: vi.fn(),
+    remover: vi.fn(),
+    listarDasSuperTasks: vi.fn(),
+    definirSuperTask: vi.fn(),
+    moverDaSuperTask: vi.fn(),
+    soltarDaSuperTask: vi.fn(),
+    removerDaSuperTask: vi.fn(),
+  } satisfies TarefaRepository
+}
+
+export function criarSuperTaskRepositoryFake() {
+  return {
+    listar: vi.fn(),
+    buscarPorId: vi.fn(),
+    criar: vi.fn(),
+    atualizar: vi.fn(),
+    mover: vi.fn(),
+    definirConclusao: vi.fn(),
+    definirArquivamento: vi.fn(),
+    remover: vi.fn(),
+  } satisfies SuperTaskRepository
 }
 
 export function criarCartaoRepositoryFake() {
@@ -69,6 +135,9 @@ export function criarFaturaRepositoryFake() {
     listarTransacoesSeguintesDaSerie: vi.fn(),
     removerTransacoes: vi.fn(),
     marcarSerieDeTransacoesEncerrada: vi.fn(),
+    listarTransacoesPorIds: vi.fn(),
+    atualizarTransacoesEmLote: vi.fn(),
+    marcarSeriesDeTransacoesEncerradas: vi.fn(),
   } satisfies FaturaRepository
 }
 
@@ -110,4 +179,30 @@ export function criarPerfilRepositoryFake() {
 
 export function criarNavegacaoRepositoryFake() {
   return { primeiraDataComDados: vi.fn() } satisfies NavegacaoRepository
+}
+
+export function criarSprintRepositoryFake() {
+  return {
+    garantir: vi.fn(),
+    buscarPorId: vi.fn(),
+    marcarRotinaGerada: vi.fn(),
+    listarPendentesDeFechamento: vi.fn(),
+    fechar: vi.fn(),
+    marcarFechamentoAplicado: vi.fn(),
+    definirRecompensa: vi.fn(),
+    listarFechados: vi.fn(),
+  } satisfies SprintRepository
+}
+
+export function criarRecompensaPadraoRepositoryFake() {
+  return { obter: vi.fn(), definir: vi.fn() } satisfies RecompensaPadraoRepository
+}
+
+export function criarOcorrenciaRotinaRepositoryFake() {
+  return {
+    listarDoSprint: vi.fn(),
+    buscarPorId: vi.fn(),
+    concluir: vi.fn(),
+    inserirVarias: vi.fn(),
+  } satisfies OcorrenciaRotinaRepository
 }

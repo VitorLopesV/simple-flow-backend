@@ -2,6 +2,7 @@ import type {
   CartaoComFatura,
   FaturaFiltro,
   TransacaoCartao,
+  TransacaoCartaoEmLote,
   TransacaoCartaoPayload,
 } from '../entities/Fatura'
 import type { ControleDeSerie } from '../entities/Recorrencia'
@@ -63,6 +64,12 @@ export interface FaturaRepository {
   listarTransacoesSeguintesDaSerie(userId: ID, serieId: ID, data: string): Promise<TransacaoCartao[]>
   /** Remove as transações e recalcula o total de cada fatura afetada. */
   removerTransacoes(userId: ID, ids: ID[]): Promise<void>
+  /** Transações do usuário com esses ids (as inexistentes ou de outro usuário simplesmente não voltam). */
+  listarTransacoesPorIds(userId: ID, ids: ID[]): Promise<TransacaoCartao[]>
+  /** Aplica os mesmos campos às transações numa única escrita (`.in('id', ids)`) e devolve as atualizadas. */
+  atualizarTransacoesEmLote(userId: ID, ids: ID[], campos: TransacaoCartaoEmLote): Promise<TransacaoCartao[]>
   /** Série encerrada não é continuada pelo job de geração do mês seguinte. */
   marcarSerieDeTransacoesEncerrada(userId: ID, serieId: ID, encerrada: boolean): Promise<void>
+  /** Versão em lote de `marcarSerieDeTransacoesEncerrada` — uma escrita para todas as séries. */
+  marcarSeriesDeTransacoesEncerradas(userId: ID, serieIds: ID[], encerrada: boolean): Promise<void>
 }

@@ -17,6 +17,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      areas: {
+        Row: {
+          atualizado_em: string
+          cor: string
+          criado_em: string
+          id: string
+          nome: string
+          sistema: boolean
+          user_id: string
+        }
+        Insert: {
+          atualizado_em?: string
+          cor: string
+          criado_em?: string
+          id?: string
+          nome: string
+          sistema?: boolean
+          user_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          cor?: string
+          criado_em?: string
+          id?: string
+          nome?: string
+          sistema?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       atividades: {
         Row: {
           acao: string
@@ -231,12 +261,100 @@ export type Database = {
           },
         ]
       }
+      itens_rotina: {
+        Row: {
+          area_id: string
+          atualizado_em: string
+          criado_em: string
+          data_inicial: string | null
+          dias_semana: number[] | null
+          id: string
+          intervalo_dias: number | null
+          modo: string
+          nome: string
+          user_id: string
+          vezes: Json
+        }
+        Insert: {
+          area_id: string
+          atualizado_em?: string
+          criado_em?: string
+          data_inicial?: string | null
+          dias_semana?: number[] | null
+          id?: string
+          intervalo_dias?: number | null
+          modo: string
+          nome: string
+          user_id: string
+          vezes: Json
+        }
+        Update: {
+          area_id?: string
+          atualizado_em?: string
+          criado_em?: string
+          data_inicial?: string | null
+          dias_semana?: number[] | null
+          id?: string
+          intervalo_dias?: number | null
+          modo?: string
+          nome?: string
+          user_id?: string
+          vezes?: Json
+        }
+        Relationships: []
+      }
+      ocorrencias_rotina: {
+        Row: {
+          concluida_em: string | null
+          criado_em: string
+          data: string
+          hora: string | null
+          id: string
+          indice: number
+          item_id: string | null
+          lembrete: boolean
+          nome: string
+          ordem: number
+          sprint_id: string
+          user_id: string
+        }
+        Insert: {
+          concluida_em?: string | null
+          criado_em?: string
+          data: string
+          hora?: string | null
+          id?: string
+          indice: number
+          item_id?: string | null
+          lembrete?: boolean
+          nome: string
+          ordem: number
+          sprint_id: string
+          user_id: string
+        }
+        Update: {
+          concluida_em?: string | null
+          criado_em?: string
+          data?: string
+          hora?: string | null
+          id?: string
+          indice?: number
+          item_id?: string | null
+          lembrete?: boolean
+          nome?: string
+          ordem?: number
+          sprint_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           criado_em: string
           foto_url: string | null
           id: string
           nome: string | null
+          recompensa_padrao: string | null
           telefone: string | null
         }
         Insert: {
@@ -244,6 +362,7 @@ export type Database = {
           foto_url?: string | null
           id: string
           nome?: string | null
+          recompensa_padrao?: string | null
           telefone?: string | null
         }
         Update: {
@@ -251,6 +370,7 @@ export type Database = {
           foto_url?: string | null
           id?: string
           nome?: string | null
+          recompensa_padrao?: string | null
           telefone?: string | null
         }
         Relationships: []
@@ -338,6 +458,150 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      sprints: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          fechado_em: string | null
+          fechamento_aplicado_em: string | null
+          fim: string
+          foto: Json | null
+          id: string
+          inicio: string
+          recompensa: string | null
+          rotina_gerada_em: string | null
+          situacao: string
+          user_id: string
+        }
+        Insert: {
+          atualizado_em?: string
+          criado_em?: string
+          fechado_em?: string | null
+          fechamento_aplicado_em?: string | null
+          fim: string
+          foto?: Json | null
+          id?: string
+          inicio: string
+          recompensa?: string | null
+          rotina_gerada_em?: string | null
+          situacao?: string
+          user_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          criado_em?: string
+          fechado_em?: string | null
+          fechamento_aplicado_em?: string | null
+          fim?: string
+          foto?: Json | null
+          id?: string
+          inicio?: string
+          recompensa?: string | null
+          rotina_gerada_em?: string | null
+          situacao?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      super_tasks: {
+        Row: {
+          area_id: string
+          arquivada_em: string | null
+          atualizado_em: string
+          concluida_em: string | null
+          criado_em: string
+          data_termino: string | null
+          id: string
+          notas: string | null
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          area_id: string
+          arquivada_em?: string | null
+          atualizado_em?: string
+          concluida_em?: string | null
+          criado_em?: string
+          data_termino?: string | null
+          id?: string
+          notas?: string | null
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          area_id?: string
+          arquivada_em?: string | null
+          atualizado_em?: string
+          concluida_em?: string | null
+          criado_em?: string
+          data_termino?: string | null
+          id?: string
+          notas?: string | null
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tarefas: {
+        Row: {
+          area_id: string
+          arquivada_em: string | null
+          atualizado_em: string
+          concluida_em: string | null
+          criado_em: string
+          dia: string | null
+          dificuldade: string | null
+          hora: string | null
+          id: string
+          nao_concluida_no_sprint_de: string | null
+          notas: string | null
+          prioridade: string | null
+          sprint_id: string | null
+          super_task_id: string | null
+          tempo_estimado_minutos: number | null
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          area_id: string
+          arquivada_em?: string | null
+          atualizado_em?: string
+          concluida_em?: string | null
+          criado_em?: string
+          dia?: string | null
+          dificuldade?: string | null
+          hora?: string | null
+          id?: string
+          nao_concluida_no_sprint_de?: string | null
+          notas?: string | null
+          prioridade?: string | null
+          sprint_id?: string | null
+          super_task_id?: string | null
+          tempo_estimado_minutos?: number | null
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          area_id?: string
+          arquivada_em?: string | null
+          atualizado_em?: string
+          concluida_em?: string | null
+          criado_em?: string
+          dia?: string | null
+          dificuldade?: string | null
+          hora?: string | null
+          id?: string
+          nao_concluida_no_sprint_de?: string | null
+          notas?: string | null
+          prioridade?: string | null
+          sprint_id?: string | null
+          super_task_id?: string | null
+          tempo_estimado_minutos?: number | null
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       transacoes_cartao: {
         Row: {

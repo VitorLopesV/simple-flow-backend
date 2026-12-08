@@ -29,6 +29,11 @@ const m = vi.hoisted(() => {
     supabaseClientForRequest: vi.fn(() => ({ cliente: 'supabase-da-requisicao' })),
     primeiraDataComDados: vi.fn(),
     auth: controller('auth', ['registrar', 'login', 'refresh', 'me', 'atualizarPerfil']),
+    areas: controller('areas', ['listar', 'criar', 'atualizar', 'remover']),
+    tarefas: controller('tarefas', ['listar', 'criar', 'atualizar', 'mover', 'arquivar', 'desarquivar', 'remover', 'concluir', 'desmarcarConclusao']),
+    superTasks: controller('superTasks', ['listar', 'obter', 'criar', 'converter', 'atualizar', 'mover', 'concluir', 'desmarcarConclusao', 'arquivar', 'desarquivar', 'remover', 'adicionarFilha', 'retirarFilha']),
+    rotinas: controller('rotinas', ['listar', 'criar', 'atualizar', 'remover']),
+    sprints: controller('sprints', ['atual', 'proximo', 'placarAtual', 'placarProximo', 'adicionarTarefa', 'moverTarefa', 'removerTarefa', 'concluirOcorrencia', 'recompensaAtual', 'recompensaProximo', 'obterRecompensaPadrao', 'definirRecompensaPadrao', 'historico']),
     categorias: controller('categorias', ['listar']),
     entradas: controller('entradas', ['listar', 'resumo', 'criar', 'atualizar', 'remover']),
     saidas: controller('saidas', ['listar', 'resumo', 'criar', 'atualizar', 'remover']),
@@ -42,8 +47,12 @@ const m = vi.hoisted(() => {
       'criarTransacao',
       'atualizarTransacao',
       'removerTransacao',
+      'atualizarTransacoesEmLote',
+      'removerTransacoesEmLote',
     ]),
     dashboard: controller('dashboard', ['resumo']),
+    home: controller('home', ['resumo']),
+    alertas: controller('alertas', ['listar']),
     navegacao: controller('navegacao', ['limites']),
     keepalive: controller('keepalive', ['verificar']),
   }
@@ -57,11 +66,18 @@ vi.mock('../../../../src/infrastructure/supabase/supabaseClientForRequest', () =
   supabaseClientForRequest: m.supabaseClientForRequest,
 }))
 vi.mock('../../../../src/presentation/http/controllers/authController', () => ({ authController: m.auth }))
+vi.mock('../../../../src/presentation/http/controllers/areasController', () => ({ areasController: m.areas }))
+vi.mock('../../../../src/presentation/http/controllers/tarefasController', () => ({ tarefasController: m.tarefas }))
+vi.mock('../../../../src/presentation/http/controllers/superTasksController', () => ({ superTasksController: m.superTasks }))
+vi.mock('../../../../src/presentation/http/controllers/rotinasController', () => ({ rotinasController: m.rotinas }))
+vi.mock('../../../../src/presentation/http/controllers/sprintsController', () => ({ sprintsController: m.sprints }))
 vi.mock('../../../../src/presentation/http/controllers/categoriasController', () => ({ categoriasController: m.categorias }))
 vi.mock('../../../../src/presentation/http/controllers/entradasController', () => ({ entradasController: m.entradas }))
 vi.mock('../../../../src/presentation/http/controllers/saidasController', () => ({ saidasController: m.saidas }))
 vi.mock('../../../../src/presentation/http/controllers/cartoesController', () => ({ cartoesController: m.cartoes }))
 vi.mock('../../../../src/presentation/http/controllers/dashboardController', () => ({ dashboardController: m.dashboard }))
+vi.mock('../../../../src/presentation/http/controllers/homeController', () => ({ homeController: m.home }))
+vi.mock('../../../../src/presentation/http/controllers/alertasController', () => ({ alertasController: m.alertas }))
 vi.mock('../../../../src/presentation/http/controllers/navegacaoController', () => ({ navegacaoController: m.navegacao }))
 vi.mock('../../../../src/presentation/http/controllers/keepaliveController', () => ({ keepaliveController: m.keepalive }))
 // O limite de competência roda de verdade (middleware + use-cases); só a consulta ao banco é trocada.
@@ -105,6 +121,15 @@ const PERFIL = {
   telefone: '11999998888',
   fotoUrl: 'data:image/jpeg;base64,/9j/4AAQ',
 }
+const AREA = { nome: 'Estudos', cor: '#10b981' }
+const TAREFA = { titulo: 'Pintar a casa', areaId: UUID }
+const ROTINA = {
+  nome: 'Remédio',
+  repeticao: { modo: 'DIAS_DA_SEMANA', dias: [1, 3] },
+  vezes: [{ hora: '08:00' }, { hora: null }],
+}
+const LOTE_EDICAO = { ids: [UUID_2], tipo: 'LAZER' }
+const LOTE_REMOCAO = { ids: [UUID_2] }
 const TRANSACAO = {
   descricao: 'Mercado',
   valor: 200,
@@ -132,6 +157,56 @@ const ROTAS_PUBLICAS: Rota[] = [
 const ROTAS_PROTEGIDAS: Rota[] = [
   { metodo: 'GET', caminho: '/api/auth/me', acao: 'auth.me' },
   { metodo: 'PATCH', caminho: '/api/auth/me', acao: 'auth.atualizarPerfil', body: PERFIL },
+  { metodo: 'GET', caminho: '/api/areas', acao: 'areas.listar' },
+  { metodo: 'POST', caminho: '/api/areas', acao: 'areas.criar', body: AREA },
+  { metodo: 'PUT', caminho: `/api/areas/${UUID}`, acao: 'areas.atualizar', body: AREA },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}`, acao: 'areas.remover' },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}?tarefas=excluir`, acao: 'areas.remover' },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}?tarefas=mover&destinoId=${UUID_2}`, acao: 'areas.remover' },
+  { metodo: 'GET', caminho: '/api/tarefas', acao: 'tarefas.listar' },
+  { metodo: 'GET', caminho: `/api/tarefas?areaId=${UUID}&arquivadas=true`, acao: 'tarefas.listar' },
+  { metodo: 'POST', caminho: '/api/tarefas', acao: 'tarefas.criar', body: TAREFA },
+  { metodo: 'PUT', caminho: `/api/tarefas/${UUID}`, acao: 'tarefas.atualizar', body: { titulo: 'Pintar a casa' } },
+  { metodo: 'PATCH', caminho: `/api/tarefas/${UUID}/area`, acao: 'tarefas.mover', body: { areaId: UUID_2 } },
+  { metodo: 'PATCH', caminho: `/api/tarefas/${UUID}/concluir`, acao: 'tarefas.concluir' },
+  { metodo: 'DELETE', caminho: `/api/tarefas/${UUID}/conclusao`, acao: 'tarefas.desmarcarConclusao' },
+  { metodo: 'PATCH', caminho: `/api/sprints/ocorrencias/${UUID}/concluir`, acao: 'sprints.concluirOcorrencia' },
+  { metodo: 'PATCH', caminho: `/api/tarefas/${UUID}/arquivar`, acao: 'tarefas.arquivar' },
+  { metodo: 'PATCH', caminho: `/api/tarefas/${UUID}/desarquivar`, acao: 'tarefas.desarquivar' },
+  { metodo: 'DELETE', caminho: `/api/tarefas/${UUID}`, acao: 'tarefas.remover' },
+  { metodo: 'GET', caminho: '/api/super-tasks', acao: 'superTasks.listar' },
+  { metodo: 'GET', caminho: `/api/super-tasks?areaId=${UUID}&arquivadas=true`, acao: 'superTasks.listar' },
+  { metodo: 'GET', caminho: `/api/super-tasks/${UUID}`, acao: 'superTasks.obter' },
+  { metodo: 'POST', caminho: '/api/super-tasks', acao: 'superTasks.criar', body: { titulo: 'TCC', areaId: UUID } },
+  { metodo: 'POST', caminho: '/api/super-tasks/converter', acao: 'superTasks.converter', body: { tarefaId: UUID, dataTermino: '2026-12-20' } },
+  { metodo: 'PUT', caminho: `/api/super-tasks/${UUID}`, acao: 'superTasks.atualizar', body: { titulo: 'TCC' } },
+  { metodo: 'PATCH', caminho: `/api/super-tasks/${UUID}/area`, acao: 'superTasks.mover', body: { areaId: UUID_2 } },
+  { metodo: 'PATCH', caminho: `/api/super-tasks/${UUID}/concluir`, acao: 'superTasks.concluir' },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}/conclusao`, acao: 'superTasks.desmarcarConclusao' },
+  { metodo: 'PATCH', caminho: `/api/super-tasks/${UUID}/arquivar`, acao: 'superTasks.arquivar' },
+  { metodo: 'PATCH', caminho: `/api/super-tasks/${UUID}/desarquivar`, acao: 'superTasks.desarquivar' },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}`, acao: 'superTasks.remover' },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}?filhas=excluir`, acao: 'superTasks.remover' },
+  { metodo: 'POST', caminho: `/api/super-tasks/${UUID}/tarefas`, acao: 'superTasks.adicionarFilha', body: { tarefaId: UUID_2 } },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}/tarefas/${UUID_2}`, acao: 'superTasks.retirarFilha' },
+  { metodo: 'GET', caminho: '/api/rotinas', acao: 'rotinas.listar' },
+  { metodo: 'POST', caminho: '/api/rotinas', acao: 'rotinas.criar', body: ROTINA },
+  { metodo: 'PUT', caminho: `/api/rotinas/${UUID}`, acao: 'rotinas.atualizar', body: ROTINA },
+  { metodo: 'DELETE', caminho: `/api/rotinas/${UUID}`, acao: 'rotinas.remover' },
+  { metodo: 'GET', caminho: '/api/sprints/atual', acao: 'sprints.atual' },
+  { metodo: 'GET', caminho: '/api/sprints/proximo', acao: 'sprints.proximo' },
+  { metodo: 'GET', caminho: '/api/sprints/atual/placar', acao: 'sprints.placarAtual' },
+  { metodo: 'GET', caminho: '/api/sprints/proximo/placar', acao: 'sprints.placarProximo' },
+  { metodo: 'PUT', caminho: '/api/sprints/atual/recompensa', acao: 'sprints.recompensaAtual', body: { recompensa: 'Pizza' } },
+  { metodo: 'PUT', caminho: '/api/sprints/proximo/recompensa', acao: 'sprints.recompensaProximo', body: { recompensa: null } },
+  { metodo: 'GET', caminho: '/api/sprints/recompensa-padrao', acao: 'sprints.obterRecompensaPadrao' },
+  { metodo: 'PUT', caminho: '/api/sprints/recompensa-padrao', acao: 'sprints.definirRecompensaPadrao', body: { recompensaPadrao: 'Cinema' } },
+  { metodo: 'GET', caminho: '/api/sprints/historico', acao: 'sprints.historico' },
+  { metodo: 'GET', caminho: '/api/sprints/historico?page=2&pageSize=50', acao: 'sprints.historico' },
+  { metodo: 'POST', caminho: '/api/sprints/tarefas', acao: 'sprints.adicionarTarefa', body: { tarefaId: UUID } },
+  { metodo: 'POST', caminho: '/api/sprints/tarefas', acao: 'sprints.adicionarTarefa', body: { tarefaId: UUID, dia: '2026-11-18' } },
+  { metodo: 'PATCH', caminho: `/api/sprints/tarefas/${UUID}/dia`, acao: 'sprints.moverTarefa', body: { dia: '2026-11-19' } },
+  { metodo: 'DELETE', caminho: `/api/sprints/tarefas/${UUID}`, acao: 'sprints.removerTarefa' },
   { metodo: 'GET', caminho: '/api/categorias', acao: 'categorias.listar' },
   { metodo: 'GET', caminho: '/api/entradas/resumo?competencia=2026-08', acao: 'entradas.resumo' },
   { metodo: 'GET', caminho: '/api/entradas?mes=8&ano=2026', acao: 'entradas.listar' },
@@ -152,6 +227,10 @@ const ROTAS_PROTEGIDAS: Rota[] = [
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, acao: 'cartoes.atualizarTransacao', body: TRANSACAO },
   { metodo: 'DELETE', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, acao: 'cartoes.removerTransacao' },
   { metodo: 'DELETE', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}?confirmar=true`, acao: 'cartoes.removerTransacao' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, acao: 'cartoes.atualizarTransacoesEmLote', body: LOTE_EDICAO },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote?confirmar=true`, acao: 'cartoes.atualizarTransacoesEmLote', body: LOTE_EDICAO },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover`, acao: 'cartoes.removerTransacoesEmLote', body: LOTE_REMOCAO },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover?confirmar=true`, acao: 'cartoes.removerTransacoesEmLote', body: LOTE_REMOCAO },
   { metodo: 'GET', caminho: '/api/cartoes', acao: 'cartoes.listar' },
   { metodo: 'POST', caminho: '/api/cartoes', acao: 'cartoes.criar', body: CARTAO },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}`, acao: 'cartoes.atualizar', body: CARTAO },
@@ -159,11 +238,61 @@ const ROTAS_PROTEGIDAS: Rota[] = [
   { metodo: 'PATCH', caminho: `/api/faturas/${UUID}/pagar`, acao: 'cartoes.pagarFatura' },
   { metodo: 'GET', caminho: '/api/dashboard/resumo?competencia=2026-08', acao: 'dashboard.resumo' },
   { metodo: 'GET', caminho: '/api/dashboard/resumo?competencia=2026-01', acao: 'dashboard.resumo' },
+  { metodo: 'GET', caminho: '/api/home/resumo', acao: 'home.resumo' },
+  { metodo: 'GET', caminho: '/api/alertas', acao: 'alertas.listar' },
   { metodo: 'GET', caminho: '/api/navegacao/limites', acao: 'navegacao.limites' },
 ]
 
 /** Entrada inválida por rota validada, com a mensagem que o schema devolve (quando é uma mensagem própria). */
 const ENTRADAS_INVALIDAS: (Omit<Rota, 'acao'> & { mensagem?: string })[] = [
+  { metodo: 'POST', caminho: '/api/areas', body: { ...AREA, nome: '' }, mensagem: 'Informe o nome da área.' },
+  { metodo: 'POST', caminho: '/api/areas', body: { ...AREA, cor: 'verde' }, mensagem: 'Cor inválida, use o formato #RRGGBB.' },
+  { metodo: 'PUT', caminho: '/api/areas/abc', body: AREA, mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}?tarefas=apagar`, mensagem: 'Escolha mover ou excluir as tarefas.' },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}?tarefas=mover`, mensagem: 'Informe a área de destino das tarefas.' },
+  { metodo: 'DELETE', caminho: `/api/areas/${UUID}?destinoId=${UUID_2}`, mensagem: 'A área de destino só vale ao mover as tarefas.' },
+  { metodo: 'POST', caminho: '/api/tarefas', body: { areaId: UUID }, mensagem: 'Informe o título da tarefa.' },
+  { metodo: 'POST', caminho: '/api/tarefas', body: { titulo: 'x' }, mensagem: 'Área inválida.' },
+  { metodo: 'POST', caminho: '/api/tarefas', body: { ...TAREFA, tempoEstimado: 45 }, mensagem: 'Tempo estimado inválido: use 15, 30, 60, 120 ou 240 minutos.' },
+  { metodo: 'PUT', caminho: '/api/tarefas/abc', body: { titulo: 'x' }, mensagem: 'Identificador inválido.' },
+  { metodo: 'PATCH', caminho: `/api/tarefas/${UUID}/area`, body: { areaId: 'x' }, mensagem: 'Área de destino inválida.' },
+  { metodo: 'PATCH', caminho: '/api/tarefas/abc/arquivar', mensagem: 'Identificador inválido.' },
+  { metodo: 'PATCH', caminho: '/api/tarefas/abc/desarquivar', mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: '/api/tarefas/abc', mensagem: 'Identificador inválido.' },
+  { metodo: 'PUT', caminho: '/api/sprints/proximo/recompensa', body: {}, mensagem: 'Recompensa inválida: use um texto de até 120 caracteres.' },
+  { metodo: 'PUT', caminho: '/api/sprints/proximo/recompensa', body: { recompensa: 'x'.repeat(121) }, mensagem: 'Recompensa inválida: use um texto de até 120 caracteres.' },
+  { metodo: 'PUT', caminho: '/api/sprints/recompensa-padrao', body: { recompensaPadrao: 5 }, mensagem: 'Recompensa inválida: use um texto de até 120 caracteres.' },
+  { metodo: 'GET', caminho: '/api/sprints/historico?pageSize=51', mensagem: 'Tamanho de página inválido: no máximo 50.' },
+  { metodo: 'GET', caminho: '/api/sprints/historico?pageSize=0', mensagem: 'Tamanho de página inválido.' },
+  { metodo: 'GET', caminho: '/api/sprints/historico?page=0', mensagem: 'Página inválida.' },
+  { metodo: 'POST', caminho: '/api/sprints/tarefas', body: {}, mensagem: 'Tarefa inválida.' },
+  { metodo: 'POST', caminho: '/api/sprints/tarefas', body: { tarefaId: UUID, dia: '18/11' }, mensagem: 'Dia inválido, use o formato YYYY-MM-DD.' },
+  { metodo: 'PATCH', caminho: `/api/sprints/tarefas/${UUID}/dia`, body: {}, mensagem: 'Dia inválido, use o formato YYYY-MM-DD.' },
+  { metodo: 'PATCH', caminho: '/api/sprints/tarefas/abc/dia', body: { dia: '2026-11-19' }, mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: '/api/sprints/tarefas/abc', mensagem: 'Identificador inválido.' },
+  { metodo: 'PATCH', caminho: '/api/tarefas/abc/concluir', mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: '/api/tarefas/abc/conclusao', mensagem: 'Identificador inválido.' },
+  { metodo: 'POST', caminho: '/api/super-tasks', body: { areaId: UUID }, mensagem: 'Informe o título da Super task.' },
+  { metodo: 'POST', caminho: '/api/super-tasks', body: { titulo: 'x' }, mensagem: 'Área inválida.' },
+  { metodo: 'POST', caminho: '/api/super-tasks', body: { titulo: 'x', areaId: UUID, dataTermino: '20/12' }, mensagem: 'Data de término inválida, use o formato YYYY-MM-DD.' },
+  { metodo: 'POST', caminho: '/api/super-tasks/converter', body: {}, mensagem: 'Tarefa inválida.' },
+  { metodo: 'GET', caminho: '/api/super-tasks/abc', mensagem: 'Identificador inválido.' },
+  { metodo: 'PUT', caminho: '/api/super-tasks/abc', body: { titulo: 'x' }, mensagem: 'Identificador inválido.' },
+  { metodo: 'PATCH', caminho: `/api/super-tasks/${UUID}/area`, body: { areaId: 'x' }, mensagem: 'Área de destino inválida.' },
+  { metodo: 'PATCH', caminho: '/api/super-tasks/abc/concluir', mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: '/api/super-tasks/abc/conclusao', mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}?filhas=talvez`, mensagem: 'Destino das filhas inválido, use soltar ou excluir.' },
+  { metodo: 'POST', caminho: `/api/super-tasks/${UUID}/tarefas`, body: {}, mensagem: 'Tarefa inválida.' },
+  { metodo: 'DELETE', caminho: `/api/super-tasks/${UUID}/tarefas/abc`, mensagem: 'Tarefa inválida.' },
+  { metodo: 'GET', caminho: '/api/super-tasks?arquivadas=talvez', mensagem: 'Filtro de arquivadas inválido, use true ou false.' },
+  { metodo: 'PATCH', caminho: '/api/sprints/ocorrencias/abc/concluir', mensagem: 'Identificador inválido.' },
+  { metodo: 'POST', caminho: '/api/rotinas', body: { ...ROTINA, nome: ' ' }, mensagem: 'Informe o nome do item.' },
+  { metodo: 'POST', caminho: '/api/rotinas', body: { ...ROTINA, repeticao: { modo: 'DIAS_DA_SEMANA', dias: [] } }, mensagem: 'Marque pelo menos um dia da semana.' },
+  { metodo: 'POST', caminho: '/api/rotinas', body: { ...ROTINA, repeticao: { modo: 'A_CADA_N_DIAS', intervalo: 0, dataInicial: '2026-11-16' } }, mensagem: 'Informe o intervalo em dias (mínimo 1).' },
+  { metodo: 'POST', caminho: '/api/rotinas', body: { ...ROTINA, vezes: [] }, mensagem: 'Informe pelo menos uma vez no dia.' },
+  { metodo: 'PUT', caminho: '/api/rotinas/abc', body: ROTINA, mensagem: 'Identificador inválido.' },
+  { metodo: 'DELETE', caminho: '/api/rotinas/abc', mensagem: 'Identificador inválido.' },
+  { metodo: 'GET', caminho: '/api/tarefas?arquivadas=talvez', mensagem: 'Filtro de arquivadas inválido, use true ou false.' },
   { metodo: 'POST', caminho: '/api/auth/registro', body: { email: 'ana', senha: 'segredo' }, mensagem: 'E-mail inválido.' },
   { metodo: 'POST', caminho: '/api/auth/login', body: { email: 'ana@exemplo.com', senha: '' }, mensagem: 'Informe a senha.' },
   { metodo: 'POST', caminho: '/api/auth/refresh', body: { refreshToken: '' }, mensagem: 'Informe o refresh token.' },
@@ -203,6 +332,14 @@ const ENTRADAS_INVALIDAS: (Omit<Rota, 'acao'> & { mensagem?: string })[] = [
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/abc`, body: TRANSACAO, mensagem: 'Identificador inválido.' },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}/transacoes/${UUID_2}`, body: { ...TRANSACAO, descricao: '' }, mensagem: 'Informe a descrição.' },
   { metodo: 'DELETE', caminho: `/api/cartoes/abc/transacoes/${UUID_2}`, mensagem: 'Cartão inválido.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/abc/transacoes/lote`, body: LOTE_EDICAO, mensagem: 'Cartão inválido.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [UUID_2] }, mensagem: 'Informe a categoria e/ou o tipo a alterar.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [], tipo: 'LAZER' }, mensagem: 'Informe ao menos uma transação.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote`, body: { ids: [UUID_2, UUID_2], tipo: 'LAZER' }, mensagem: 'Não repita transações na lista.' },
+  { metodo: 'PATCH', caminho: `/api/cartoes/${UUID}/transacoes/lote?confirmar=sim`, body: LOTE_EDICAO, mensagem: 'Confirmação inválida, use true ou false.' },
+  { metodo: 'POST', caminho: `/api/cartoes/abc/transacoes/lote/remover`, body: LOTE_REMOCAO, mensagem: 'Cartão inválido.' },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover`, body: { ids: ['abc'] }, mensagem: 'Identificador inválido.' },
+  { metodo: 'POST', caminho: `/api/cartoes/${UUID}/transacoes/lote/remover?confirmar=sim`, body: LOTE_REMOCAO, mensagem: 'Confirmação inválida, use true ou false.' },
   { metodo: 'POST', caminho: '/api/cartoes', body: { ...CARTAO, ultimosDigitos: '12' }, mensagem: 'Informe os 4 últimos dígitos.' },
   { metodo: 'PUT', caminho: '/api/cartoes/abc', body: CARTAO, mensagem: 'Identificador inválido.' },
   { metodo: 'PUT', caminho: `/api/cartoes/${UUID}`, body: { ...CARTAO, limite: -1 }, mensagem: 'O limite não pode ser negativo.' },
@@ -220,7 +357,7 @@ const ENTRADAS_INVALIDAS: (Omit<Rota, 'acao'> & { mensagem?: string })[] = [
 ]
 
 const todasAsAcoes = () =>
-  [m.auth, m.categorias, m.entradas, m.saidas, m.cartoes, m.dashboard, m.navegacao, m.keepalive].flatMap(Object.values)
+  [m.auth, m.categorias, m.entradas, m.saidas, m.cartoes, m.dashboard, m.home, m.alertas, m.navegacao, m.keepalive].flatMap(Object.values)
 
 let servidor: Server
 let baseUrl: string
@@ -482,6 +619,8 @@ describe('rotas HTTP', () => {
       ['GET', `/api/cartoes/${UUID}`],
       ['GET', `/api/faturas/${UUID}/pagar`],
       ['POST', '/api/dashboard/resumo?competencia=2026-08'],
+      ['POST', '/api/home/resumo'],
+      ['POST', '/api/alertas'],
       ['DELETE', '/api/categorias'],
       ['GET', '/api/auth/login'],
       ['GET', '/api/inexistente'],
